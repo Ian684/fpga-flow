@@ -20,7 +20,7 @@ from fpga_flow.selector import SelectionSpec, select_steps
 class TestRegistryAndTarget(unittest.TestCase):
     def test_ten_new_tools_registered(self) -> None:
         new_tools = [n for n, s in TOOLS.items() if s.tier.startswith("new-")]
-        self.assertEqual(len(new_tools), 10)
+        self.assertEqual(len(new_tools), 13)
         for name in (
             "accel-roofline",
             "bram-plan",
@@ -32,6 +32,9 @@ class TestRegistryAndTarget(unittest.TestCase):
             "memmap-lint",
             "fpga-bench",
             "bit-manifest",
+            "conv-tiler",
+            "tcl-gen",
+            "synth-diff",
         ):
             self.assertIn(name, new_tools)
 

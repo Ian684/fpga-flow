@@ -20,7 +20,10 @@ All 11 repositories live under `E:\codex\gemini\` and include:
 | 8 | `memmap-lint` | S2 (P2) | Zero-dependency multi-IP SoC memory map, alignment, IRQ, and C/Python/Device-Tree drift auditor. | `fpga`, `soc`, `memory-map`, `zynq`, `devicetree`, `csr`, `eda`, `python` |
 | 9 | `fpga-bench` | S6 (P2) | Zero-dependency FPGA benchmark runner, numerical accuracy scorer, and Roofline/DMA calibration tool. | `fpga`, `benchmark`, `roofline`, `dma`, `pynq-z2`, `calibration`, `eda`, `python` |
 | 10 | `bit-manifest` | S6 (P2) | Zero-dependency FPGA bitstream, HWH/XSA, CSR, and driver SHA-256 manifest bundler and compatibility verifier. | `fpga`, `bitstream`, `pynq`, `sha256`, `reproducibility`, `release-engineering`, `eda`, `python` |
-| 11 | `fpga-flow` | Orchestrator | Flexible, modular, zero-dependency orchestrator composing 10+ FPGA acceleration, verification, PPA, and release tools. | `fpga`, `eda`, `orchestrator`, `hardware-acceleration`, `pynq-z2`, `pipeline`, `verilog`, `python` |
+| 11 | `fpga-flow` | Orchestrator | Flexible, modular, zero-dependency orchestrator composing 26 standalone FPGA acceleration, verification, PPA, and release tools. | `fpga`, `eda`, `orchestrator`, `hardware-acceleration`, `pynq-z2`, `pipeline`, `verilog`, `python` |
+| 12 | `tcl-gen` | S5 (Impl) | Zero-dependency reproducible Vivado TCL, Yosys synthesis script, and Verilator Makefile generator. | `fpga`, `vivado`, `yosys`, `verilator`, `tcl`, `build-automation`, `eda`, `python` |
+| 13 | `synth-diff` | S5 (PPA) | Zero-dependency FPGA PPA regression aggregator merging util-budget, sta-digest, and pwr-budget reports. | `fpga`, `ppa`, `regression`, `vivado`, `pareto`, `dashboard`, `eda`, `python` |
+| 14 | `conv-tiler` | S1 (DSE) | Zero-dependency FPGA CNN Conv2D and GEMM tiling, dataflow (WS/OS/RS), and BRAM/DSP reuse planner. | `fpga`, `cnn`, `gemm`, `dataflow`, `tiling`, `pynq-z2`, `dse`, `python` |
 
 ## 2. One-Shot PowerShell Commands (with `gh` CLI)
 

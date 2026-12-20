@@ -4,7 +4,7 @@
 
 # fpga-flow
 
-`fpga-flow` is a flexible, zero-dependency Python **interface & orchestrator** that keeps every tool as an **independent standalone repository** and lets you compose **any subset** of all **23 tools**: 10 FPGA acceleration tools plus 13 existing `Ian684` EDA tools.
+`fpga-flow` is a flexible, zero-dependency Python **interface & orchestrator** that keeps every tool as an **independent standalone repository** and lets you compose **any subset** of all **26 tools**: 13 FPGA acceleration & implementation-closure tools plus 13 existing `Ian684` EDA tools.
 
 Each tool runs in its own subprocess with only the Python standard library (Python 3.10+) — `fpga-flow` never modifies or absorbs the standalone repos.
 
@@ -58,9 +58,9 @@ python -m fpga_flow doctor
 mkdir fpga-suite; cd fpga-suite
 $tools = @(
   "fpga-flow",
-  # 10 new FPGA acceleration tools
-  "accel-roofline","bram-plan","dma-budget","axi-wrap",
-  "tb-forge","rst-audit","pwr-budget",
+  # 10+3 FPGA acceleration & implementation-closure tools
+  "accel-roofline","conv-tiler","bram-plan","dma-budget","axi-wrap",
+  "tb-forge","rst-audit","tcl-gen","pwr-budget","synth-diff",
   "memmap-lint","fpga-bench","bit-manifest",
   # 13 existing EDA tools (remove any you don't need)
   "fxp-forge","csrforge","rtl-link","clk-plan",
@@ -78,8 +78,8 @@ foreach ($t in $tools) {
 mkdir -p fpga-suite && cd fpga-suite
 for t in \
   fpga-flow \
-  accel-roofline bram-plan dma-budget axi-wrap \
-  tb-forge rst-audit pwr-budget \
+  accel-roofline conv-tiler bram-plan dma-budget axi-wrap \
+  tb-forge rst-audit tcl-gen pwr-budget synth-diff \
   memmap-lint fpga-bench bit-manifest \
   fxp-forge csrforge rtl-link clk-plan \
   fsm-audit cdc-audit sdc-lint pinconflict \
@@ -135,13 +135,13 @@ python -m fpga_flow run --from 0 --to 2 --exclude memmap-lint --only-available
 | Profile | Included Tools |
 | --- | --- |
 | `p0-core` | `accel-roofline`, `bram-plan`, `dma-budget`, `axi-wrap` |
-| `dse` | `accel-roofline`, `bram-plan`, `dma-budget` |
+| `dse` | `accel-roofline`, `conv-tiler`, `bram-plan`, `dma-budget` |
 | `rtl-audit` | `rst-audit`, `fsm-audit`, `cdc-audit`, `sdc-lint`, `memmap-lint` |
 | `verify` | `tb-forge`, `rtl-prove`, `wave-assert`, `rv-pipe` |
-| `ppa` | `util-budget`, `sta-digest`, `pwr-budget` |
+| `ppa` | `tcl-gen`, `util-budget`, `sta-digest`, `pwr-budget`, `synth-diff` |
 | `release` | `memmap-lint`, `fpga-bench`, `bit-manifest` |
-| `full` | All 10 new FPGA acceleration tools |
-| `with-existing` | All 23 tools (10 new + 13 existing EDA repos) |
+| `full` | All 13 new FPGA acceleration & closure tools |
+| `with-existing` | All 26 tools (13 new + 13 existing EDA repos) |
 
 ---
 
@@ -187,11 +187,12 @@ python -m fpga_flow run --config my_project.json --html .fpga-flow/report.html -
 
 ---
 
-## All 23 Integrated Standalone Tools
+## All 26 Integrated Standalone Tools
 
 | Stage | Tool | Category | Purpose |
 | --- | --- | --- | --- |
 | S0 | [accel-roofline](https://github.com/Ian684/accel-roofline) | new-p0 | Roofline & Amdahl feasibility analyzer |
+| S1 | [conv-tiler](https://github.com/Ian684/conv-tiler) | new-ext | CNN Conv2D / GEMM loop-tiling & WS/OS/RS dataflow planner |
 | S1 | [bram-plan](https://github.com/Ian684/bram-plan) | new-p0 | BRAM/LUTRAM banking, line-buffer & fragmentation planner |
 | S1 | [dma-budget](https://github.com/Ian684/dma-budget) | new-p0 | AXI4 DMA burst, 4KB-split, ping-pong & overlap scheduler |
 | S1 | [fxp-forge](https://github.com/Ian684/fxp-forge) | existing | Fixed-point (Qm.n) quantization analyzer & LUT generator |
@@ -209,9 +210,11 @@ python -m fpga_flow run --config my_project.json --html .fpga-flow/report.html -
 | S4 | [rv-pipe](https://github.com/Ian684/rv-pipe) | existing | RV32IM assembler, Golden ISS & 5-stage pipeline sim |
 | S4 | [rtl-prove](https://github.com/Ian684/rtl-prove) | existing | Verilog equivalence (CEC), BMC & ATPG engine |
 | S4 | [wave-assert](https://github.com/Ian684/wave-assert) | existing | Offline VCD temporal assertion & protocol verifier |
+| S5 | [tcl-gen](https://github.com/Ian684/tcl-gen) | new-ext | Vivado TCL, Yosys .ys & Verilator Makefile generator |
 | S5 | [pwr-budget](https://github.com/Ian684/pwr-budget) | new-p1 | Vivado power & SAIF/VCD activity hotspot auditor |
 | S5 | [util-budget](https://github.com/Ian684/util-budget) | existing | Vivado & Yosys resource utilization budget auditor |
 | S5 | [sta-digest](https://github.com/Ian684/sta-digest) | existing | OpenSTA & Vivado timing report summarizer |
+| S5 | [synth-diff](https://github.com/Ian684/synth-diff) | new-ext | PPA regression aggregator & Pareto trend dashboard |
 | S6 | [fpga-bench](https://github.com/Ian684/fpga-bench) | new-p2 | Benchmark runner & Roofline/DMA calibration tool |
 | S6 | [bit-manifest](https://github.com/Ian684/bit-manifest) | new-p2 | `.bit`/`.hwh`/CSR/driver SHA-256 manifest & verifier |
 
