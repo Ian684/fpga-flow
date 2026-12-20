@@ -13,6 +13,7 @@ from .registry import PROFILES, TOOLS, resolve_target
 from .render import VALID_FORMATS, render_doctor, render_html, render_summary, render_tool_list
 from .runner import discover_all, run_pipeline
 from .selector import SelectionSpec, parse_csv, select_steps
+from .setup_cmd import DEFAULT_BASE_URL, render_setup, run_setup
 
 
 def _add_selection_args(parser: argparse.ArgumentParser) -> None:
@@ -57,6 +58,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc = sub.add_parser("doctor", help="Probe workspace & PATH for available tools")
     p_doc.add_argument("--workspace", type=Path, default=None)
     p_doc.add_argument("--format", dest="fmt", choices=("text", "json", "md"), default="text")
+
+    p_setup = sub.add_parser("setup", help="Clone missing standalone tool repos into workspace")
+    p_setup.add_argument("--workspace", type=Path, default=None, help="Directory to clone repos into")
+    p_setup.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"Git host prefix (default: {DEFAULT_BASE_URL})")
+    _add_selection_args(p_setup)
+    p_setup.add_argument("--full-history", action="store_true", help="Clone full git history instead of --depth 1")
+    p_setup.add_argument("--dry-run", action="store_true", help="Print git clone commands without running them")
+    p_setup.add_argument("--format", dest="fmt", choices=("text", "json", "md"), default="text")
 
     p_init = sub.add_parser("init", help="Generate a customizable fpga-flow.json config")
     p_init.add_argument("--profile", choices=sorted(PROFILES), default="full")
@@ -161,6 +170,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             locs = discover_all(ws)
             print(render_doctor(locs, ws.as_posix(), fmt=args.fmt))
             return 0
+
+        if args.command == "setup":
+            ws = _default_workspace(args.workspace)
+            available_steps = list(TOOLS.keys())
+            deps_map = {name: list(spec.depends_on) for name, spec in TOOLS.items()}
+            sel_spec = SelectionSpec(
+                profile=args.profile or ("full" if not args.select else None),
+                select=parse_csv(args.select) or None,
+                exclude=parse_csv(args.exclude) or None,
+                from_ref=args.from_ref,
+                to_ref=args.to_ref,
+                with_deps=bool(args.with_deps),
+            )
+            selected = select_steps(available_steps, deps_map, sel_spec)
+            res = run_setup(
+                selected,
+                workspace=ws,
+                base_url=args.base_url,
+                dry_run=bool(args.dry_run),
+                shallow=not bool(args.full_history),
+            )
+            print(render_setup(res, fmt=args.fmt))
+            return 1 if res["status"] == "fail" else 0
 
         if args.command == "init":
             ws = _default_workspace(args.workspace)

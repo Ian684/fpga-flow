@@ -132,6 +132,25 @@ class TestConfigAndRunner(unittest.TestCase):
         rc = main(["plan", "--select", "accel-roofline,bram-plan", "--format", "json"])
         self.assertEqual(rc, 0)
 
+    def test_cli_setup_dry_run_and_present(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            # Mark one tool present
+            pkg = ws / "accel-roofline" / "accel_roofline"
+            pkg.mkdir(parents=True)
+            (pkg / "__init__.py").write_text("", encoding="utf-8")
+            from fpga_flow.setup_cmd import run_setup, render_setup
+
+            res = run_setup(["accel-roofline", "dma-budget"], workspace=ws, dry_run=True)
+            self.assertEqual(res["status"], "pass")
+            self.assertEqual(res["metrics"]["present"], 1)
+            self.assertEqual(res["metrics"]["would_clone"], 1)
+            txt = render_setup(res, fmt="text")
+            self.assertIn("WOULD-CLONE", txt)
+            self.assertIn("git clone --depth 1", txt)
+            rc = main(["setup", "--workspace", str(ws), "--select", "accel-roofline,dma-budget", "--dry-run", "--format", "json"])
+            self.assertEqual(rc, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

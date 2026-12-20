@@ -4,52 +4,231 @@
 
 # fpga-flow
 
-`fpga-flow` is a flexible, zero-dependency Python **interface & orchestrator** that keeps every tool as an **independent standalone repo** and lets you compose **any subset** of all **23 integrated tools**: 10 new FPGA acceleration tools (`accel-roofline`, `bram-plan`, `dma-budget`, `axi-wrap`, `tb-forge`, `rst-audit`, `pwr-budget`, `memmap-lint`, `fpga-bench`, `bit-manifest`) plus 13 existing `Ian684` EDA tools (`fxp-forge`, `csrforge`, `rtl-link`, `clk-plan`, `fsm-audit`, `cdc-audit`, `sdc-lint`, `pinconflict`, `rv-pipe`, `rtl-prove`, `wave-assert`, `util-budget`, `sta-digest`).
+`fpga-flow` is a flexible, zero-dependency Python **interface & orchestrator** that keeps every tool as an **independent standalone repository** and lets you compose **any subset** of all **23 tools**: 10 FPGA acceleration tools plus 13 existing `Ian684` EDA tools.
 
-Each tool runs in its own subprocess — `fpga-flow` never modifies or absorbs the standalone repos.
+Each tool runs in its own subprocess with only the Python standard library (Python 3.10+) — `fpga-flow` never modifies or absorbs the standalone repos.
 
-### Quick start
+---
+
+## Quick Start
+
+### Option 1: Use a single standalone tool (no `fpga-flow` needed)
 
 ```sh
+git clone https://github.com/Ian684/accel-roofline.git
+cd accel-roofline
+
+# Run directly with zero dependencies
+python -m accel_roofline analyze examples/dot4_cnn_workload.json --target pynq-z2
+
+# Or install as a CLI command
+pip install .
+accel-roofline analyze examples/dot4_cnn_workload.json --target pynq-z2 --format md
+```
+
+> **Note:** `pinconflict` is a single-file script — run it via `python pinconflict.py examples/clean.xdc --format json`.
+
+### Option 2: Use `fpga-flow setup` to fetch any subset
+
+`fpga-flow` auto-discovers sibling repos in `--workspace` (default: parent directory of `fpga-flow`) and executables on `PATH`.
+
+```sh
+mkdir fpga-suite && cd fpga-suite
 git clone https://github.com/Ian684/fpga-flow.git
 cd fpga-flow
 
-# 1. Inspect local workspace & verify all 23 standalone tools are reachable
-python -m fpga_flow doctor --workspace ..
+# Preview what would be cloned
+python -m fpga_flow setup --profile p0-core --dry-run
 
-# 2. Run ALL 23 standalone tools end-to-end
-python -m fpga_flow run --profile with-existing --workspace .. --target pynq-z2 --html .fpga-flow/report_all23.html
+# Clone the 4 P0 core tools (or --profile full for all 10 new, --profile with-existing for all 23)
+python -m fpga_flow setup --profile p0-core
 
-# 3. Run any named profile (full, with-existing, p0-core, dse, rtl-audit, verify, ppa, release)
-python -m fpga_flow run --profile p0-core --workspace .. --target pynq-z2
+# Clone only specific tools + their upstream dependencies
+python -m fpga_flow setup --select axi-wrap --with-deps
 
-# 4. Pick any arbitrary subset by tool name, @tag, stage slice, or exclude
-python -m fpga_flow plan --select accel-roofline,dma-budget,@ppa --with-deps
-python -m fpga_flow run --from 0 --to 2 --exclude memmap-lint --html report.html
-
-# 5. Scaffold & customize a reusable pipeline config
-python -m fpga_flow init --profile with-existing --target xc7z020 --out fpga-flow.json
-python -m fpga_flow run --config fpga-flow.json --continue-on-error --format md
+# Verify local availability
+python -m fpga_flow doctor
 ```
 
-## Flexible Selection Modes
+### Option 3: One-shot batch clone scripts
+
+#### PowerShell (Windows)
+
+```powershell
+mkdir fpga-suite; cd fpga-suite
+$tools = @(
+  "fpga-flow",
+  # 10 new FPGA acceleration tools
+  "accel-roofline","bram-plan","dma-budget","axi-wrap",
+  "tb-forge","rst-audit","pwr-budget",
+  "memmap-lint","fpga-bench","bit-manifest",
+  # 13 existing EDA tools (remove any you don't need)
+  "fxp-forge","csrforge","rtl-link","clk-plan",
+  "fsm-audit","cdc-audit","sdc-lint","pinconflict",
+  "rv-pipe","rtl-prove","wave-assert","util-budget","sta-digest"
+)
+foreach ($t in $tools) {
+  if (-not (Test-Path $t)) { git clone --depth 1 "https://github.com/Ian684/$t.git" }
+}
+```
+
+#### Bash (Linux / macOS)
+
+```sh
+mkdir -p fpga-suite && cd fpga-suite
+for t in \
+  fpga-flow \
+  accel-roofline bram-plan dma-budget axi-wrap \
+  tb-forge rst-audit pwr-budget \
+  memmap-lint fpga-bench bit-manifest \
+  fxp-forge csrforge rtl-link clk-plan \
+  fsm-audit cdc-audit sdc-lint pinconflict \
+  rv-pipe rtl-prove wave-assert util-budget sta-digest
+do
+  [ -d "$t" ] || git clone --depth 1 "https://github.com/Ian684/$t.git"
+done
+```
+
+---
+
+## Running Pipelines with `fpga-flow`
+
+```sh
+cd fpga-flow
+
+# 1. Inspect local workspace & availability
+python -m fpga_flow doctor --workspace ..
+python -m fpga_flow list --workspace .. --tag p0
+
+# 2. Run a built-in profile
+python -m fpga_flow run --profile p0-core --workspace .. --target pynq-z2
+python -m fpga_flow run --profile full --workspace .. --target pynq-z2 --html .fpga-flow/report.html
+python -m fpga_flow run --profile with-existing --workspace .. --target pynq-z2 --html .fpga-flow/report_all23.html
+
+# 3. Mix & match tools, profiles, or @tags (pulling upstream deps automatically)
+python -m fpga_flow plan --select 'accel-roofline,dma-budget,@ppa' --with-deps
+python -m fpga_flow run --select 'accel-roofline,dma-budget,@ppa' --with-deps --only-available
+
+# 4. Run a contiguous stage slice or exclude specific tools
+python -m fpga_flow run --from 0 --to 2 --exclude memmap-lint --only-available
+```
+
+> **Windows PowerShell tip:** Always quote arguments containing `@tag` (e.g. `--select 'accel-roofline,@ppa'`) so PowerShell does not interpret `@ppa` as array splatting.
+
+### Selection Flags
 
 | Flag | Example | Purpose |
 | --- | --- | --- |
-| `--profile` | `p0-core`, `dse`, `ppa`, `release`, `full` | Built-in stage combinations |
-| `--select` | `accel-roofline,dma-budget,@audit` | Pick exact tools, profiles, or `@tags` |
-| `--exclude` | `bit-manifest,@existing` | Drop specific tools or tags |
-| `--from` / `--to` | `--from 1 --to 5` or `--from bram-plan` | Run any contiguous slice |
+| `--profile` | `p0-core`, `dse`, `ppa`, `release`, `full`, `with-existing` | Named preset combinations |
+| `--select` | `'accel-roofline,dma-budget,@audit'` | Pick exact tools, profiles, or `@tags` |
+| `--exclude` | `'bit-manifest,@existing'` | Drop specific tools or tags |
+| `--from` / `--to` | `--from 1 --to 5` or `--from bram-plan` | Run any contiguous stage/tool slice |
 | `--with-deps` | `--select axi-wrap --with-deps` | Auto-include upstream DAG dependencies |
-| `--only-available` | `--profile with-existing --only-available` | Skip missing optional tools cleanly |
+| `--only-available` | `--profile with-existing --only-available` | Skip missing repos cleanly |
 | `--dry-run` / `plan` | `plan --profile full` | Preview resolved DAG & exact commands |
-| `--html` | `--html .fpga-flow/report.html` | Generate standalone dark-theme HTML dashboard |
+| `--continue-on-error` | `--continue-on-error` | Keep executing remaining steps after failure |
+| `--html` | `--html .fpga-flow/report.html` | Write standalone dark-theme HTML dashboard |
+| `--strict` / `--fail-on-warn` | `--strict --fail-on-warn` | CI-friendly non-zero exit on failures/warnings |
 
-## Outputs & Common Contract
+### Built-in Profiles
 
-- Supports `--format text|json|md|html`
-- Emits unified `schema_version: "1.0"` JSON summary + per-step JSONs under `.fpga-flow/steps/`
-- Includes `xc7z020` / `pynq-z2` (`LUT=53200, FF=106400, BRAM=140, DSP=220, IO=200`), `xc7a35t`, `xc7a100t`, `ice40up5k`, `ecp5-85f`
+| Profile | Included Tools |
+| --- | --- |
+| `p0-core` | `accel-roofline`, `bram-plan`, `dma-budget`, `axi-wrap` |
+| `dse` | `accel-roofline`, `bram-plan`, `dma-budget` |
+| `rtl-audit` | `rst-audit`, `fsm-audit`, `cdc-audit`, `sdc-lint`, `memmap-lint` |
+| `verify` | `tb-forge`, `rtl-prove`, `wave-assert`, `rv-pipe` |
+| `ppa` | `util-budget`, `sta-digest`, `pwr-budget` |
+| `release` | `memmap-lint`, `fpga-bench`, `bit-manifest` |
+| `full` | All 10 new FPGA acceleration tools |
+| `with-existing` | All 23 tools (10 new + 13 existing EDA repos) |
+
+---
+
+## Using `fpga-flow` on Your Own FPGA Project
+
+By default, running without `--config` runs each tool's bundled `examples/`. To point the pipeline at your own RTL, constraints, Vivado/Yosys reports, or workloads:
+
+```sh
+cd fpga-flow
+python -m fpga_flow init --profile p0-core --target xc7z020 --out my_project.json
+```
+
+Edit `my_project.json` to enable/disable steps and update `args` to your project files (variables `${workspace}`, `${target}`, `${out_dir}`, and `${step.<name>.json}` are supported):
+
+```json
+{
+  "rst-audit": {
+    "tool": "rst-audit",
+    "enabled": true,
+    "args": ["audit", "D:/my_fpga/rtl/top.v", "--format", "json", "--strict"],
+    "depends_on": []
+  }
+}
+```
+
+Then run:
+
+```sh
+python -m fpga_flow run --config my_project.json --html .fpga-flow/report.html --format md
+```
+
+---
+
+## Recommended End-to-End Workflow
+
+1. **Feasibility:** `accel-roofline` — classify compute- vs memory-bound and Amdahl speedup ceiling.
+2. **Quantization & Memory/DMA DSE:** `fxp-forge` → `bram-plan` → `dma-budget`.
+3. **Interfaces & SoC Integration:** `axi-wrap` (Verilog shells + PYNQ/C driver stubs) → `csrforge` / `memmap-lint` / `rtl-link` / `clk-plan`.
+4. **Static Audit:** `rst-audit`, `cdc-audit`, `fsm-audit`, `sdc-lint`, `pinconflict`.
+5. **Verification:** `tb-forge`, `wave-assert`, `rtl-prove`, `rv-pipe`.
+6. **Implementation & PPA Trio:** `util-budget` (area) + `sta-digest` (timing) + `pwr-budget` (power/SAIF/VCD).
+7. **Board Calibration & Release:** `fpga-bench` (measure & calibrate Roofline/DMA) → `bit-manifest` (bind `.bit`/`.hwh`/CSR/driver with SHA-256).
+
+---
+
+## All 23 Integrated Standalone Tools
+
+| Stage | Tool | Category | Purpose |
+| --- | --- | --- | --- |
+| S0 | [accel-roofline](https://github.com/Ian684/accel-roofline) | new-p0 | Roofline & Amdahl feasibility analyzer |
+| S1 | [bram-plan](https://github.com/Ian684/bram-plan) | new-p0 | BRAM/LUTRAM banking, line-buffer & fragmentation planner |
+| S1 | [dma-budget](https://github.com/Ian684/dma-budget) | new-p0 | AXI4 DMA burst, 4KB-split, ping-pong & overlap scheduler |
+| S1 | [fxp-forge](https://github.com/Ian684/fxp-forge) | existing | Fixed-point (Qm.n) quantization analyzer & LUT generator |
+| S2 | [axi-wrap](https://github.com/Ian684/axi-wrap) | new-p0 | AXI4-Stream/DMA Verilog wrappers & PYNQ/C driver stubs |
+| S2 | [memmap-lint](https://github.com/Ian684/memmap-lint) | new-p2 | SoC memory map, alignment, IRQ & C/Py/DTS drift auditor |
+| S2 | [csrforge](https://github.com/Ian684/csrforge) | existing | CSR register map validator & bus/driver generator |
+| S2 | [rtl-link](https://github.com/Ian684/rtl-link) | existing | Multi-file Verilog hierarchy linker & port-width auditor |
+| S2 | [clk-plan](https://github.com/Ian684/clk-plan) | existing | PLL/MMCM multi-output clock & divider solver |
+| S3 | [rst-audit](https://github.com/Ian684/rst-audit) | new-p1 | Reset Domain Crossing (RDC), polarity & init auditor |
+| S3 | [fsm-audit](https://github.com/Ian684/fsm-audit) | existing | Verilog synthesis linter & FSM auditor |
+| S3 | [cdc-audit](https://github.com/Ian684/cdc-audit) | existing | Clock Domain Crossing (CDC) static auditor |
+| S3 | [sdc-lint](https://github.com/Ian684/sdc-lint) | existing | SDC/XDC timing constraint checker |
+| S3 | [pinconflict](https://github.com/Ian684/pinconflict) | existing | XDC pin collision & I/O standard conflict checker |
+| S4 | [tb-forge](https://github.com/Ian684/tb-forge) | new-p1 | Boundary test-vector generator, golden diff & coverage |
+| S4 | [rv-pipe](https://github.com/Ian684/rv-pipe) | existing | RV32IM assembler, Golden ISS & 5-stage pipeline sim |
+| S4 | [rtl-prove](https://github.com/Ian684/rtl-prove) | existing | Verilog equivalence (CEC), BMC & ATPG engine |
+| S4 | [wave-assert](https://github.com/Ian684/wave-assert) | existing | Offline VCD temporal assertion & protocol verifier |
+| S5 | [pwr-budget](https://github.com/Ian684/pwr-budget) | new-p1 | Vivado power & SAIF/VCD activity hotspot auditor |
+| S5 | [util-budget](https://github.com/Ian684/util-budget) | existing | Vivado & Yosys resource utilization budget auditor |
+| S5 | [sta-digest](https://github.com/Ian684/sta-digest) | existing | OpenSTA & Vivado timing report summarizer |
+| S6 | [fpga-bench](https://github.com/Ian684/fpga-bench) | new-p2 | Benchmark runner & Roofline/DMA calibration tool |
+| S6 | [bit-manifest](https://github.com/Ian684/bit-manifest) | new-p2 | `.bit`/`.hwh`/CSR/driver SHA-256 manifest & verifier |
+
+---
+
+## Outputs, Targets & Exit Codes
+
+- **Formats:** `--format text|json|md|html` (re-render any saved summary via `python -m fpga_flow report summary.json --format html --out report.html`).
+- **Artifacts written by `run`:**
+  - `.fpga-flow/summary.json` (unified `schema_version: "1.0"` envelope)
+  - `.fpga-flow/steps/<step>.json` (normalized per-step output)
+  - Optional standalone HTML dashboard via `--html`
+- **Target presets:** `xc7z020` / `pynq-z2` (`LUT=53200, FF=106400, BRAM=140, DSP=220, IO=200`), `xc7a35t` / `arty-a7-35t`, `xc7a100t` / `arty-a7-100t`, `ice40up5k`, `ecp5-85f`.
+- **Exit codes:**
+  - `0` — pass (or non-strict mode)
+  - `1` — parse/input error, or `--strict` failure (or warning with `--fail-on-warn`)
+  - `2` — regression or integrity/contract mismatch in standalone `compare` / `diff` / `verify --strict`
 
 ## Development
 
