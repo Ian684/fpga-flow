@@ -1,6 +1,6 @@
-# GitHub Publish Guide — FPGA Acceleration Suite (10 Tools + `fpga-flow`)
+# GitHub Publish Guide — FPGA Acceleration Suite (18 New Tools + `fpga-flow`)
 
-All 11 repositories live under `E:\codex\gemini\` and include:
+All 19 repositories live under `E:\codex\gemini\` and include:
 - `pyproject.toml`, `LICENSE` (MIT), `.gitignore`, `.github/workflows/ci.yml`, `PLAN.md`, `README.md`
 - `docs/images/banner.png` (`1280×400`, referenced in `README.md`)
 - `docs/images/social-preview.png` (`1280×640`, upload in GitHub **Settings → General → Social preview**)
@@ -20,10 +20,15 @@ All 11 repositories live under `E:\codex\gemini\` and include:
 | 8 | `memmap-lint` | S2 (P2) | Zero-dependency multi-IP SoC memory map, alignment, IRQ, and C/Python/Device-Tree drift auditor. | `fpga`, `soc`, `memory-map`, `zynq`, `devicetree`, `csr`, `eda`, `python` |
 | 9 | `fpga-bench` | S6 (P2) | Zero-dependency FPGA benchmark runner, numerical accuracy scorer, and Roofline/DMA calibration tool. | `fpga`, `benchmark`, `roofline`, `dma`, `pynq-z2`, `calibration`, `eda`, `python` |
 | 10 | `bit-manifest` | S6 (P2) | Zero-dependency FPGA bitstream, HWH/XSA, CSR, and driver SHA-256 manifest bundler and compatibility verifier. | `fpga`, `bitstream`, `pynq`, `sha256`, `reproducibility`, `release-engineering`, `eda`, `python` |
-| 11 | `fpga-flow` | Orchestrator | Flexible, modular, zero-dependency orchestrator composing 26 standalone FPGA acceleration, verification, PPA, and release tools. | `fpga`, `eda`, `orchestrator`, `hardware-acceleration`, `pynq-z2`, `pipeline`, `verilog`, `python` |
+| 11 | `fpga-flow` | Orchestrator | Flexible, modular, zero-dependency orchestrator composing 31 standalone FPGA acceleration, verification, PPA, and release tools. | `fpga`, `eda`, `orchestrator`, `hardware-acceleration`, `pynq-z2`, `pipeline`, `verilog`, `python` |
 | 12 | `tcl-gen` | S5 (Impl) | Zero-dependency reproducible Vivado TCL, Yosys synthesis script, and Verilator Makefile generator. | `fpga`, `vivado`, `yosys`, `verilator`, `tcl`, `build-automation`, `eda`, `python` |
 | 13 | `synth-diff` | S5 (PPA) | Zero-dependency FPGA PPA regression aggregator merging util-budget, sta-digest, and pwr-budget reports. | `fpga`, `ppa`, `regression`, `vivado`, `pareto`, `dashboard`, `eda`, `python` |
 | 14 | `conv-tiler` | S1 (DSE) | Zero-dependency FPGA CNN Conv2D and GEMM tiling, dataflow (WS/OS/RS), and BRAM/DSP reuse planner. | `fpga`, `cnn`, `gemm`, `dataflow`, `tiling`, `pynq-z2`, `dse`, `python` |
+| 15 | `systolic-gen` | S2 (RTL) | Zero-dependency parameterized INT8/INT4 systolic array and DOT4 MAC Verilog generator for FPGAs. | `fpga`, `systolic-array`, `verilog`, `int8`, `int4`, `mac`, `pynq-z2`, `python` |
+| 16 | `pipe-cut` | S5 (Timing) | Zero-dependency FPGA critical-path pipeline cut and Fmax optimization advisor for sta-digest reports. | `fpga`, `timing-closure`, `pipelining`, `fmax`, `sta`, `eda`, `python` |
+| 17 | `ila-digest` | S6 (Debug) | Zero-dependency Vivado ILA CSV AXI4-Stream capture decoder, stall analyzer, and deadlock detector. | `fpga`, `vivado`, `ila`, `axi-stream`, `debugging`, `hardware`, `eda`, `python` |
+| 18 | `ddr-arbiter` | S1 (DSE) | Zero-dependency multi-master FPGA DDR3/HP-port arbitration, tail-latency, and starvation simulator. | `fpga`, `ddr3`, `arbiter`, `qos`, `zynq`, `dma`, `eda`, `python` |
+| 19 | `bitwidth-opt` | S1 (Quant) | Zero-dependency multi-layer neural network mixed-precision (INT4/INT8/INT16) bitwidth allocator. | `fpga`, `quantization`, `mixed-precision`, `int4`, `int8`, `cnn`, `ai`, `python` |
 
 ## 2. One-Shot PowerShell Commands (with `gh` CLI)
 
@@ -39,7 +44,15 @@ $repos = @(
   @{ name="memmap-lint";    desc="Zero-dependency multi-IP SoC memory map, alignment, IRQ, and C/Python/Device-Tree drift auditor."; topics="fpga,soc,memory-map,zynq,devicetree,csr,eda,python" },
   @{ name="fpga-bench";     desc="Zero-dependency FPGA benchmark runner, numerical accuracy scorer, and Roofline/DMA calibration tool."; topics="fpga,benchmark,roofline,dma,pynq-z2,calibration,eda,python" },
   @{ name="bit-manifest";   desc="Zero-dependency FPGA bitstream, HWH/XSA, CSR, and driver SHA-256 manifest bundler and compatibility verifier."; topics="fpga,bitstream,pynq,sha256,reproducibility,release-engineering,eda,python" },
-  @{ name="fpga-flow";      desc="Flexible, modular, zero-dependency orchestrator composing 10+ FPGA acceleration, verification, PPA, and release tools."; topics="fpga,eda,orchestrator,hardware-acceleration,pynq-z2,pipeline,verilog,python" }
+  @{ name="fpga-flow";      desc="Flexible, modular, zero-dependency orchestrator composing 31 standalone FPGA acceleration, verification, PPA, and release tools."; topics="fpga,eda,orchestrator,hardware-acceleration,pynq-z2,pipeline,verilog,python" },
+  @{ name="tcl-gen";        desc="Zero-dependency reproducible Vivado TCL, Yosys synthesis script, and Verilator Makefile generator."; topics="fpga,vivado,yosys,verilator,tcl,build-automation,eda,python" },
+  @{ name="synth-diff";     desc="Zero-dependency FPGA PPA regression aggregator merging util-budget, sta-digest, and pwr-budget reports."; topics="fpga,ppa,regression,vivado,pareto,dashboard,eda,python" },
+  @{ name="conv-tiler";     desc="Zero-dependency FPGA CNN Conv2D and GEMM tiling, dataflow (WS/OS/RS), and BRAM/DSP reuse planner."; topics="fpga,cnn,gemm,dataflow,tiling,pynq-z2,dse,python" },
+  @{ name="systolic-gen";   desc="Zero-dependency parameterized INT8/INT4 systolic array and DOT4 MAC Verilog generator for FPGAs."; topics="fpga,systolic-array,verilog,int8,int4,mac,pynq-z2,python" },
+  @{ name="pipe-cut";       desc="Zero-dependency FPGA critical-path pipeline cut and Fmax optimization advisor for sta-digest reports."; topics="fpga,timing-closure,pipelining,fmax,sta,eda,python" },
+  @{ name="ila-digest";     desc="Zero-dependency Vivado ILA CSV AXI4-Stream capture decoder, stall analyzer, and deadlock detector."; topics="fpga,vivado,ila,axi-stream,debugging,hardware,eda,python" },
+  @{ name="ddr-arbiter";    desc="Zero-dependency multi-master FPGA DDR3/HP-port arbitration, tail-latency, and starvation simulator."; topics="fpga,ddr3,arbiter,qos,zynq,dma,eda,python" },
+  @{ name="bitwidth-opt";   desc="Zero-dependency multi-layer neural network mixed-precision (INT4/INT8/INT16) bitwidth allocator."; topics="fpga,quantization,mixed-precision,int4,int8,cnn,ai,python" }
 )
 
 foreach ($r in $repos) {
