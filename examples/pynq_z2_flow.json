@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "name": "pynq-z2-dot4-cnn-flow",
+  "target": "xc7z020",
+  "workspace": "..",
+  "out_dir": ".fpga-flow",
+  "vars": {
+    "fmax_mhz": "100"
+  },
+  "steps": {
+    "accel-roofline": {
+      "tool": "accel-roofline",
+      "enabled": true,
+      "args": ["analyze", "${workspace}/accel-roofline/examples/dot4_cnn_workload.json", "--target", "${target}", "--format", "json"],
+      "depends_on": []
+    },
+    "bram-plan": {
+      "tool": "bram-plan",
+      "enabled": true,
+      "args": ["plan", "${workspace}/bram-plan/examples/conv_linebuf.json", "--target", "${target}", "--format", "json"],
+      "depends_on": ["accel-roofline"]
+    },
+    "dma-budget": {
+      "tool": "dma-budget",
+      "enabled": true,
+      "args": ["analyze", "${workspace}/dma-budget/examples/cnn_dma_pynq_z2.json", "--target", "${target}", "--format", "json"],
+      "depends_on": ["accel-roofline"]
+    },
+    "axi-wrap": {
+      "tool": "axi-wrap",
+      "enabled": true,
+      "args": ["check", "${workspace}/axi-wrap/examples/dot4_shell_spec.json", "--format", "json"],
+      "depends_on": ["bram-plan", "dma-budget"]
+    },
+    "memmap-lint": {
+      "tool": "memmap-lint",
+      "enabled": true,
+      "args": ["audit", "${workspace}/memmap-lint/examples/pynq_z2_soc_map.json", "--format", "json"],
+      "depends_on": ["axi-wrap"]
+    },
+    "rst-audit": {
+      "tool": "rst-audit",
+      "enabled": true,
+      "args": ["audit", "${workspace}/rst-audit/examples/clean_sync.v", "--format", "json"],
+      "depends_on": []
+    },
+    "tb-forge": {
+      "tool": "tb-forge",
+      "enabled": true,
+      "args": ["gen", "${workspace}/tb-forge/examples/dot4_tb_spec.json", "--out", "${out_dir}/tb_vectors", "--format", "json"],
+      "depends_on": []
+    },
+    "pwr-budget": {
+      "tool": "pwr-budget",
+      "enabled": true,
+      "args": ["audit", "${workspace}/pwr-budget/examples/vivado_power.rpt", "--target", "${target}", "--format", "json"],
+      "depends_on": []
+    },
+    "fpga-bench": {
+      "tool": "fpga-bench",
+      "enabled": true,
+      "args": [
+        "calibrate",
+        "${workspace}/fpga-bench/examples/dot4_cnn_bench.json",
+        "--roofline",
+        "${workspace}/fpga-bench/examples/sample_roofline.json",
+        "--dma",
+        "${workspace}/fpga-bench/examples/sample_dma.json",
+        "--target",
+        "${target}",
+        "--format",
+        "json"
+      ],
+      "depends_on": ["accel-roofline", "dma-budget"]
+    },
+    "bit-manifest": {
+      "tool": "bit-manifest",
+      "enabled": true,
+      "args": [
+        "pack",
+        "${workspace}/bit-manifest/examples/pack_config.json",
+        "--out",
+        "${out_dir}/release_manifest.json",
+        "--target",
+        "${target}",
+        "--format",
+        "json"
+      ],
+      "depends_on": ["memmap-lint"]
+    }
+  }
+}

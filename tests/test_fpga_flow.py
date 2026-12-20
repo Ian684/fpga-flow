@@ -1,0 +1,137 @@
+"""Unit tests for fpga-flow."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from fpga_flow.cli import main
+from fpga_flow.config import load_config, scaffold_config, substitute_vars
+from fpga_flow.registry import PROFILES, TOOLS, resolve_target
+from fpga_flow.render import render_html
+from fpga_flow.runner import discover_all, run_pipeline
+from fpga_flow.selector import SelectionSpec, select_steps
+
+
+class TestRegistryAndTarget(unittest.TestCase):
+    def test_ten_new_tools_registered(self) -> None:
+        new_tools = [n for n, s in TOOLS.items() if s.tier.startswith("new-")]
+        self.assertEqual(len(new_tools), 10)
+        for name in (
+            "accel-roofline",
+            "bram-plan",
+            "dma-budget",
+            "axi-wrap",
+            "tb-forge",
+            "rst-audit",
+            "pwr-budget",
+            "memmap-lint",
+            "fpga-bench",
+            "bit-manifest",
+        ):
+            self.assertIn(name, new_tools)
+
+    def test_pynq_z2_alias(self) -> None:
+        self.assertEqual(resolve_target("pynq-z2"), "xc7z020")
+        self.assertEqual(resolve_target("PYNQ-Z2"), "xc7z020")
+        self.assertEqual(resolve_target("arty-a7-35t"), "xc7a35t")
+
+
+class TestSelector(unittest.TestCase):
+    def setUp(self) -> None:
+        self.all_new = list(PROFILES["full"])
+        self.deps = {n: list(s.depends_on) for n, s in TOOLS.items()}
+
+    def test_select_with_deps_and_order(self) -> None:
+        chosen = select_steps(
+            self.all_new,
+            self.deps,
+            SelectionSpec(select=["axi-wrap"], with_deps=True),
+        )
+        self.assertEqual(chosen, ["accel-roofline", "bram-plan", "dma-budget", "axi-wrap"])
+
+    def test_select_tag_and_exclude(self) -> None:
+        chosen = select_steps(
+            self.all_new,
+            self.deps,
+            SelectionSpec(select=["@p0"], exclude=["axi-wrap"]),
+        )
+        self.assertEqual(chosen, ["accel-roofline", "bram-plan", "dma-budget"])
+
+    def test_slice_by_stage(self) -> None:
+        chosen = select_steps(
+            self.all_new,
+            self.deps,
+            SelectionSpec(profile="full", from_ref="0", to_ref="2"),
+        )
+        self.assertIn("accel-roofline", chosen)
+        self.assertIn("axi-wrap", chosen)
+        self.assertIn("memmap-lint", chosen)
+        self.assertNotIn("pwr-budget", chosen)
+        self.assertNotIn("bit-manifest", chosen)
+
+    def test_cycle_detection(self) -> None:
+        with self.assertRaises(ValueError):
+            select_steps(["a", "b"], {"a": ["b"], "b": ["a"]}, SelectionSpec())
+
+
+class TestConfigAndRunner(unittest.TestCase):
+    def test_scaffold_and_load(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "flow.json"
+            data = scaffold_config(profile="p0-core", target="pynq-z2", workspace=tmp)
+            p.write_text(json.dumps(data), encoding="utf-8")
+            cfg = load_config(p)
+            self.assertEqual(cfg.target, "xc7z020")
+            enabled = [k for k, v in cfg.steps.items() if v.enabled]
+            self.assertEqual(set(enabled), {"accel-roofline", "bram-plan", "dma-budget", "axi-wrap"})
+
+    def test_substitute_vars(self) -> None:
+        out = substitute_vars("${workspace}/${target}/x", {"workspace": "E:/w", "target": "xc7z020"})
+        self.assertEqual(out, "E:/w/xc7z020/x")
+
+    def test_run_synthetic_tool_and_html(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            # Create a tiny mock tool repo matching accel-roofline
+            pkg = ws / "accel-roofline" / "accel_roofline"
+            pkg.mkdir(parents=True)
+            (pkg / "__init__.py").write_text("", encoding="utf-8")
+            (pkg / "__main__.py").write_text(
+                "import json; print(json.dumps({'schema_version':'1.0','tool':'accel-roofline','status':'pass','metrics':{'gops':12.5},'findings':[],'artifacts':[]}))",
+                encoding="utf-8",
+            )
+            locs = discover_all(ws)
+            self.assertTrue(locs["accel-roofline"].available)
+
+            cfg_data = scaffold_config(profile="p0-core", target="xc7z020", workspace=ws)
+            cfg_data["steps"]["accel-roofline"]["args"] = []
+            cfg_path = ws / "flow.json"
+            cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+            cfg = load_config(cfg_path)
+
+            summary = run_pipeline(
+                cfg,
+                ["accel-roofline", "dma-budget"],
+                workspace=ws,
+                out_dir=ws / "out",
+                only_available=True,
+            )
+            self.assertEqual(summary["metrics"]["pass"], 1)
+            self.assertEqual(summary["metrics"]["skipped"], 1)
+            self.assertEqual(summary["steps"][0]["metrics"]["gops"], 12.5)
+            html_out = render_html(summary)
+            self.assertIn("fpga-flow Dashboard", html_out)
+            self.assertIn("accel-roofline", html_out)
+
+    def test_cli_plan_dry_run(self) -> None:
+        rc = main(["plan", "--select", "accel-roofline,bram-plan", "--format", "json"])
+        self.assertEqual(rc, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
