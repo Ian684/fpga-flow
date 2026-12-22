@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "tool": "fpga-flow",
+  "kind": "lockfile",
+  "base_url": "https://github.com/Ian684",
+  "repos": {
+    "accel-roofline": {
+      "repo_url": "https://github.com/Ian684/accel-roofline.git",
+      "commit": "a69ceb0dcde300b6cbe728005805c3430cd8f359"
+    },
+    "axi-wrap": {
+      "repo_url": "https://github.com/Ian684/axi-wrap.git",
+      "commit": "f269f6e8d2f7a984c6e6cfb1d75ad80fc970ddbf"
+    },
+    "bit-manifest": {
+      "repo_url": "https://github.com/Ian684/bit-manifest.git",
+      "commit": "c5d680f29c178eb7106298321a4d3dd96668f8d1"
+    },
+    "bitwidth-opt": {
+      "repo_url": "https://github.com/Ian684/bitwidth-opt.git",
+      "commit": "48890977f573a83882f1e12d4da516f393714fed"
+    },
+    "bram-plan": {
+      "repo_url": "https://github.com/Ian684/bram-plan.git",
+      "commit": "6f0e7c06c93303bd16390d24979dd2e26673f46f"
+    },
+    "cdc-audit": {
+      "repo_url": "https://github.com/Ian684/cdc-audit.git",
+      "commit": "6018aefd73ebe18b28b6da33dd21db2f9493926d"
+    },
+    "conv-tiler": {
+      "repo_url": "https://github.com/Ian684/conv-tiler.git",
+      "commit": "392413951ada789a160058d7a962f23302b78560"
+    },
+    "csrforge": {
+      "repo_url": "https://github.com/Ian684/csrforge.git",
+      "commit": "9dc3ac711bb1b5f90f054c2241a84802824d5848"
+    },
+    "ddr-arbiter": {
+      "repo_url": "https://github.com/Ian684/ddr-arbiter.git",
+      "commit": "46f9eeac97b14860b60cd16c760b1da26e108212"
+    },
+    "dma-budget": {
+      "repo_url": "https://github.com/Ian684/dma-budget.git",
+      "commit": "e8b0014579b09e97f0b8ec7f31c893f20ae8f651"
+    },
+    "fpga-bench": {
+      "repo_url": "https://github.com/Ian684/fpga-bench.git",
+      "commit": "5abb01c8e473b0c75d79d6188d47a5a8c03a6573"
+    },
+    "fsm-audit": {
+      "repo_url": "https://github.com/Ian684/fsm-audit.git",
+      "commit": "04a75f988c2f38825e8903c6ea3cf6e3d640e58b"
+    },
+    "fxp-forge": {
+      "repo_url": "https://github.com/Ian684/fxp-forge.git",
+      "commit": "71b77c03b9c4d53cf76bad5a80627c27f791201c"
+    },
+    "ila-digest": {
+      "repo_url": "https://github.com/Ian684/ila-digest.git",
+      "commit": "d2563cdb9aeb46ff7dfbe174603732f44fafbd8b"
+    },
+    "memmap-lint": {
+      "repo_url": "https://github.com/Ian684/memmap-lint.git",
+      "commit": "d5f2830aaf5ef8ed693a407e88740a7ca04ddc63"
+    },
+    "pinconflict": {
+      "repo_url": "https://github.com/Ian684/pinconflict.git",
+      "commit": "283cfc627bdcb7e20e4daa6a26f65f1cc5db9ac3"
+    },
+    "pipe-cut": {
+      "repo_url": "https://github.com/Ian684/pipe-cut.git",
+      "commit": "b3a12a858b062d754cc92d0ab7c0546e0543c9c4"
+    },
+    "pwr-budget": {
+      "repo_url": "https://github.com/Ian684/pwr-budget.git",
+      "commit": "af0d930aaffa3904e06218ead3b84e091d0f8e8d"
+    },
+    "rst-audit": {
+      "repo_url": "https://github.com/Ian684/rst-audit.git",
+      "commit": "9b5b22280accf1350e64276d3a4c5ab9a24effd3"
+    },
+    "rtl-link": {
+      "repo_url": "https://github.com/Ian684/rtl-link.git",
+      "commit": "620d81171ee1d0d256ee7292851a915a0f56ad7a"
+    },
+    "rtl-prove": {
+      "repo_url": "https://github.com/Ian684/rtl-prove.git",
+      "commit": "6e061908a967bea011a10b4ba2934cf073be3ede"
+    },
+    "rv-pipe": {
+      "repo_url": "https://github.com/Ian684/rv-pipe.git",
+      "commit": "1e0b88636ce52ec92a9b4e80780e3dae89f9ff24"
+    },
+    "sdc-lint": {
+      "repo_url": "https://github.com/Ian684/sdc-lint.git",
+      "commit": "fc0260af9d1ff5cbfd50d470dbdf79fb5e40d2cd"
+    },
+    "sta-digest": {
+      "repo_url": "https://github.com/Ian684/sta-digest.git",
+      "commit": "07bdc02cecd8957db7e873399d07a41bf7d0e49f"
+    },
+    "synth-diff": {
+      "repo_url": "https://github.com/Ian684/synth-diff.git",
+      "commit": "fa5395fdf20de4642471ced41c92fbcc189a0b2d"
+    },
+    "systolic-gen": {
+      "repo_url": "https://github.com/Ian684/systolic-gen.git",
+      "commit": "3563bcbeec0a544ea2c685416036c52cceb7556d"
+    },
+    "tb-forge": {
+      "repo_url": "https://github.com/Ian684/tb-forge.git",
+      "commit": "17bf67dcd33cb9daef67bce91fcde3f432b80a0f"
+    },
+    "tcl-gen": {
+      "repo_url": "https://github.com/Ian684/tcl-gen.git",
+      "commit": "78cdf8fa64809c2ddd3cf3a3839fbcbddf129528"
+    },
+    "util-budget": {
+      "repo_url": "https://github.com/Ian684/util-budget.git",
+      "commit": "196ad2188adabef85e3253dace332e37c4940333"
+    },
+    "wave-assert": {
+      "repo_url": "https://github.com/Ian684/wave-assert.git",
+      "commit": "127de3b08e9e6385a2a193526864be683292c030"
+    }
+  }
+}

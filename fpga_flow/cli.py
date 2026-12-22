@@ -9,6 +9,14 @@ from pathlib import Path
 from typing import Sequence
 
 from .config import FlowConfig, StepConfig, load_config, scaffold_config
+from .lock import (
+    DEFAULT_LOCKFILE,
+    check_lockfile,
+    find_default_lockfile,
+    generate_lockfile,
+    load_lockfile,
+    render_lock_report,
+)
 from .registry import PROFILES, TOOLS, resolve_target
 from .render import VALID_FORMATS, render_doctor, render_html, render_summary, render_tool_list
 from .runner import discover_all, run_pipeline
@@ -63,9 +71,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup.add_argument("--workspace", type=Path, default=None, help="Directory to clone repos into")
     p_setup.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"Git host prefix (default: {DEFAULT_BASE_URL})")
     _add_selection_args(p_setup)
+    p_setup.add_argument(
+        "--lock",
+        type=Path,
+        default=None,
+        help=f"Lockfile path to pin repo commits (default: {DEFAULT_LOCKFILE} if present)",
+    )
+    p_setup.add_argument(
+        "--latest",
+        action="store_true",
+        help="Ignore lockfile and clone the latest default branch",
+    )
     p_setup.add_argument("--full-history", action="store_true", help="Clone full git history instead of --depth 1")
     p_setup.add_argument("--dry-run", action="store_true", help="Print git clone commands without running them")
     p_setup.add_argument("--format", dest="fmt", choices=("text", "json", "md"), default="text")
+
+    p_lock = sub.add_parser("lock", help="Generate or verify fpga-flow.lock.json from local git repos")
+    p_lock.add_argument("--workspace", type=Path, default=None, help="Directory containing sibling tool git repos")
+    p_lock.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"Git host prefix (default: {DEFAULT_BASE_URL})")
+    p_lock.add_argument(
+        "--out",
+        type=Path,
+        default=Path(DEFAULT_LOCKFILE),
+        help=f"Output lockfile path (default: {DEFAULT_LOCKFILE})",
+    )
+    p_lock.add_argument("--lock", type=Path, default=None, help="Lockfile path to verify when using --check")
+    p_lock.add_argument("--check", action="store_true", help="Verify local workspace commits match the lockfile")
+    p_lock.add_argument("--format", dest="fmt", choices=("text", "json", "md"), default="text")
 
     p_init = sub.add_parser("init", help="Generate a customizable fpga-flow.json config")
     p_init.add_argument("--profile", choices=sorted(PROFILES), default="full")
@@ -184,15 +216,53 @@ def main(argv: Sequence[str] | None = None) -> int:
                 with_deps=bool(args.with_deps),
             )
             selected = select_steps(available_steps, deps_map, sel_spec)
+            lock_repos = None
+            if not args.latest:
+                lock_path = args.lock or find_default_lockfile()
+                if lock_path is not None:
+                    if not lock_path.is_file():
+                        raise ValueError(f"Lockfile not found: {lock_path}")
+                    lock_repos = load_lockfile(lock_path)
             res = run_setup(
                 selected,
                 workspace=ws,
                 base_url=args.base_url,
                 dry_run=bool(args.dry_run),
                 shallow=not bool(args.full_history),
+                lock_repos=lock_repos,
             )
             print(render_setup(res, fmt=args.fmt))
             return 1 if res["status"] == "fail" else 0
+
+        if args.command == "lock":
+            ws = _default_workspace(args.workspace)
+            if args.check:
+                lock_path = args.lock or find_default_lockfile() or args.out
+                if not lock_path.is_file():
+                    raise ValueError(f"Lockfile not found: {lock_path}")
+                lock_repos = load_lockfile(lock_path)
+                report = check_lockfile(ws, lock_repos)
+                print(render_lock_report(report, fmt=args.fmt))
+                return 1 if report["status"] == "fail" else 0
+            payload, findings = generate_lockfile(ws, base_url=args.base_url)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            if args.fmt == "json":
+                print(
+                    json.dumps(
+                        {
+                            "out": args.out.as_posix(),
+                            "locked": len(payload["repos"]),
+                            "findings": findings,
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                print(f"Wrote {args.out} ({len(payload['repos'])} repos locked)")
+                for f in findings:
+                    print(f"  [{f['severity']}] {f['code']}: {f['message']}")
+            return 0
 
         if args.command == "init":
             ws = _default_workspace(args.workspace)

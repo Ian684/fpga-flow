@@ -21,8 +21,13 @@ def run_setup(
     base_url: str = DEFAULT_BASE_URL,
     dry_run: bool = False,
     shallow: bool = True,
+    lock_repos: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Ensure selected standalone tool repos exist in workspace (clone if missing)."""
+    """Ensure selected standalone tool repos exist in workspace (clone if missing).
+
+    When lock_repos is provided, missing repos are checked out at their pinned
+    commit SHA instead of the remote default branch HEAD.
+    """
     workspace.mkdir(parents=True, exist_ok=True)
     clean_base = base_url.rstrip("/")
     items: list[dict[str, Any]] = []
@@ -50,37 +55,49 @@ def run_setup(
 
         loc = discover_tool(spec, workspace)
         dest = workspace / spec.name
-        repo_url = f"{clean_base}/{spec.name}.git"
+        lock_entry = lock_repos.get(name) if lock_repos else None
+        repo_url = (lock_entry.get("repo_url") if lock_entry else None) or f"{clean_base}/{spec.name}.git"
+        pinned_commit = lock_entry.get("commit") if lock_entry else None
 
         if loc.available:
             present += 1
-            items.append(
-                {
-                    "tool": name,
-                    "action": "present",
-                    "mode": loc.mode,
-                    "repo_url": repo_url,
-                    "dest": str(loc.repo_dir or loc.executable or dest),
-                }
-            )
+            item: dict[str, Any] = {
+                "tool": name,
+                "action": "present",
+                "mode": loc.mode,
+                "repo_url": repo_url,
+                "dest": str(loc.repo_dir or loc.executable or dest),
+            }
+            if pinned_commit:
+                item["pinned_commit"] = pinned_commit
+            items.append(item)
             continue
 
-        cmd = ["git", "clone"]
-        if shallow:
-            cmd.extend(["--depth", "1"])
-        cmd.extend([repo_url, str(dest)])
+        if pinned_commit:
+            cmd = ["git", "clone", "--no-checkout", repo_url, str(dest)]
+            fetch_cmd = ["git", "-C", str(dest), "fetch", "--depth", "1", "origin", pinned_commit] if shallow else None
+            checkout_cmd = ["git", "-C", str(dest), "checkout", "--detach", pinned_commit]
+        else:
+            cmd = ["git", "clone"]
+            if shallow:
+                cmd.extend(["--depth", "1"])
+            cmd.extend([repo_url, str(dest)])
+            fetch_cmd = None
+            checkout_cmd = None
 
         if dry_run:
             planned += 1
-            items.append(
-                {
-                    "tool": name,
-                    "action": "would-clone",
-                    "repo_url": repo_url,
-                    "dest": dest.as_posix(),
-                    "command": cmd,
-                }
-            )
+            item = {
+                "tool": name,
+                "action": "would-clone",
+                "repo_url": repo_url,
+                "dest": dest.as_posix(),
+                "command": cmd,
+            }
+            if pinned_commit:
+                item["pinned_commit"] = pinned_commit
+                item["checkout_command"] = checkout_cmd
+            items.append(item)
             continue
 
         if dest.exists():
@@ -98,6 +115,11 @@ def run_setup(
 
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            if proc.returncode == 0 and pinned_commit:
+                if fetch_cmd is not None:
+                    # Best-effort shallow fetch of the pinned commit; fall back to local history if server rejects SHA fetch.
+                    subprocess.run(fetch_cmd, capture_output=True, text=True, timeout=120)
+                proc = subprocess.run(checkout_cmd, capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.SubprocessError) as exc:
             failed += 1
             findings.append(
@@ -113,7 +135,10 @@ def run_setup(
 
         if proc.returncode == 0:
             cloned += 1
-            items.append({"tool": name, "action": "cloned", "repo_url": repo_url, "dest": dest.as_posix()})
+            item = {"tool": name, "action": "cloned", "repo_url": repo_url, "dest": dest.as_posix()}
+            if pinned_commit:
+                item["pinned_commit"] = pinned_commit
+            items.append(item)
         else:
             failed += 1
             err_msg = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["git clone failed"]
@@ -139,6 +164,7 @@ def run_setup(
             "base_url": clean_base,
             "dry_run": dry_run,
             "shallow": shallow,
+            "locked": bool(lock_repos),
         },
         "metrics": {
             "total": len(selected_names),
@@ -164,11 +190,12 @@ def render_setup(payload: dict[str, Any], *, fmt: str = "text") -> str:
             f"- Workspace: `{payload['target']}`",
             f"- Present: **{m['present']}** · Cloned: **{m['cloned']}** · Would clone: **{m['would_clone']}** · Failed: **{m['failed']}**",
             "",
-            "| Tool | Action | Destination |",
-            "| --- | --- | --- |",
+            "| Tool | Action | Commit | Destination |",
+            "| --- | --- | --- | --- |",
         ]
         for it in payload.get("items", []):
-            lines.append(f"| `{it['tool']}` | `{it['action']}` | `{it['dest']}` |")
+            sha = f"`{it['pinned_commit'][:12]}`" if it.get("pinned_commit") else "-"
+            lines.append(f"| `{it['tool']}` | `{it['action']}` | {sha} | `{it['dest']}` |")
         return "\n".join(lines)
 
     header = (
@@ -177,9 +204,12 @@ def render_setup(payload: dict[str, Any], *, fmt: str = "text") -> str:
     )
     lines = [header, "-" * max(74, len(header))]
     for it in payload.get("items", []):
-        lines.append(f"  [{it['action'].upper():<11}] {it['tool']:<16} -> {it['dest']}")
+        sha_tag = f" @{it['pinned_commit'][:8]}" if it.get("pinned_commit") else ""
+        lines.append(f"  [{it['action'].upper():<11}] {it['tool']:<16}{sha_tag} -> {it['dest']}")
         if it["action"] == "would-clone" and it.get("command"):
             lines.append(f"                $ {' '.join(it['command'])}")
+            if it.get("checkout_command"):
+                lines.append(f"                $ {' '.join(it['checkout_command'])}")
     for f in payload.get("findings", []):
         lines.append(f"  [{f['severity']}] {f['code']}: {f['message']}")
     return "\n".join(lines)

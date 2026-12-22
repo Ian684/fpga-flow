@@ -40,14 +40,31 @@ cd fpga-flow
 # Preview what would be cloned
 python -m fpga_flow setup --profile p0-core --dry-run
 
-# Clone the 4 P0 core tools (or --profile full for all 10 new, --profile with-existing for all 23)
+# Clone the 4 P0 core tools (or --profile full for all 18 new, --profile with-existing for all 31)
+# Automatically pins commits from fpga-flow.lock.json when present; add --latest to track branch HEAD
 python -m fpga_flow setup --profile p0-core
 
 # Clone only specific tools + their upstream dependencies
 python -m fpga_flow setup --select axi-wrap --with-deps
 
-# Verify local availability
+# Verify local availability and lockfile commit alignment
 python -m fpga_flow doctor
+python -m fpga_flow lock --check
+```
+
+### Reproducible Lockfile & Offline Bundles
+
+`fpga-flow.lock.json` pins the tested commit SHA for each standalone repo while keeping every tool decoupled:
+
+```sh
+# Regenerate fpga-flow.lock.json from sibling git repos in --workspace
+python -m fpga_flow lock --workspace .. --out fpga-flow.lock.json
+
+# Verify local workspace commits match the lockfile
+python -m fpga_flow lock --check --workspace ..
+
+# Build a self-contained offline zip bundle for a profile (used by Release Bundles CI)
+python scripts/build_bundle.py --profile p0-core --workspace .. --out dist/fpga-flow-p0-core.zip
 ```
 
 ### Option 3: One-shot batch clone scripts

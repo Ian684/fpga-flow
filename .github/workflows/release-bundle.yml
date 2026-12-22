@@ -1,0 +1,47 @@
+name: Release Bundles
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fpga-flow
+        uses: actions/checkout@v4
+        with:
+          path: fpga-flow
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Clone locked tools for full profile
+        working-directory: fpga-flow
+        run: python -m fpga_flow setup --profile full --workspace .. --lock fpga-flow.lock.json
+
+      - name: Build offline bundles
+        working-directory: fpga-flow
+        run: |
+          python scripts/build_bundle.py --profile p0-core --workspace .. --out dist/fpga-flow-p0-core.zip
+          python scripts/build_bundle.py --profile rtl-audit --workspace .. --out dist/fpga-flow-rtl-audit.zip
+          python scripts/build_bundle.py --profile full --workspace .. --out dist/fpga-flow-full.zip
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpga-flow-bundles
+          path: fpga-flow/dist/*.zip
+
+      - name: Attach bundles to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: fpga-flow/dist/*.zip

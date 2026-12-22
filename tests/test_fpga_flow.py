@@ -159,6 +159,81 @@ class TestConfigAndRunner(unittest.TestCase):
             rc = main(["setup", "--workspace", str(ws), "--select", "accel-roofline,dma-budget", "--dry-run", "--format", "json"])
             self.assertEqual(rc, 0)
 
+    def test_setup_with_lockfile_and_latest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            lock_path = ws / "fpga-flow.lock.json"
+            fake_sha = "a" * 40
+            lock_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "tool": "fpga-flow",
+                        "kind": "lockfile",
+                        "repos": {
+                            "dma-budget": {
+                                "commit": fake_sha,
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            from fpga_flow.lock import load_lockfile, render_lock_report, check_lockfile
+            from fpga_flow.setup_cmd import run_setup, render_setup
+
+            lock_repos = load_lockfile(lock_path)
+            res = run_setup(["dma-budget"], workspace=ws, dry_run=True, lock_repos=lock_repos)
+            self.assertTrue(res["inputs"]["locked"])
+            self.assertEqual(res["items"][0]["pinned_commit"], fake_sha)
+            self.assertIn("--no-checkout", res["items"][0]["command"])
+            self.assertIn(fake_sha, res["items"][0]["checkout_command"])
+            txt = render_setup(res, fmt="text")
+            self.assertIn(fake_sha[:8], txt)
+
+            chk = check_lockfile(ws, lock_repos)
+            self.assertEqual(chk["status"], "warn")
+            self.assertEqual(chk["metrics"]["missing"], 1)
+            self.assertIn("MISSING", render_lock_report(chk, fmt="text"))
+
+            rc_locked = main(
+                ["setup", "--workspace", str(ws), "--select", "dma-budget", "--lock", str(lock_path), "--dry-run"]
+            )
+            self.assertEqual(rc_locked, 0)
+            rc_latest = main(
+                ["setup", "--workspace", str(ws), "--select", "dma-budget", "--latest", "--dry-run"]
+            )
+            self.assertEqual(rc_latest, 0)
+
+    def test_bundle_builder(self) -> None:
+        import zipfile
+        from scripts.build_bundle import build_bundle
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            tool_dir = ws / "accel-roofline" / "accel_roofline"
+            tool_dir.mkdir(parents=True)
+            (tool_dir / "__init__.py").write_text("", encoding="utf-8")
+            (ws / "accel-roofline" / "__pycache__").mkdir()
+            (ws / "accel-roofline" / "__pycache__" / "skip.pyc").write_text("x", encoding="utf-8")
+
+            out_zip = ws / "dist" / "fpga-flow-custom.zip"
+            manifest = build_bundle(
+                workspace=ws,
+                selected=["accel-roofline"],
+                out_path=out_zip,
+                profile_label="custom",
+                lock_repos={"accel-roofline": {"commit": "b" * 40}},
+            )
+            self.assertEqual(manifest["included_tools"], ["accel-roofline"])
+            self.assertEqual(manifest["locked_commits"]["accel-roofline"], "b" * 40)
+            self.assertTrue(out_zip.is_file())
+            with zipfile.ZipFile(out_zip, "r") as zf:
+                names = zf.namelist()
+                self.assertIn("fpga-flow-custom/BUNDLE_MANIFEST.json", names)
+                self.assertIn("fpga-flow-custom/accel-roofline/accel_roofline/__init__.py", names)
+                self.assertFalse(any("__pycache__" in n for n in names))
+
 
 if __name__ == "__main__":
     unittest.main()
