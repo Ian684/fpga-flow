@@ -208,7 +208,7 @@ python -m fpga_flow run --config my_project.json --html .fpga-flow/report.html -
 
 ## All 31 Integrated Standalone Tools
 
-See also the [Fault-V End-to-End Showcase](examples/fault_v_e2e_showcase.md).
+See also the [Fault-V End-to-End Showcase](examples/fault_v_e2e_showcase.md) and the [Fault-V Real Verilog Cross-Check](examples/fault_v_real_rtl_audit.md).
 
 | Stage | Tool | Category | Purpose |
 | --- | --- | --- | --- |
