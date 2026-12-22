@@ -259,6 +259,12 @@ See also the [Fault-V End-to-End Showcase](examples/fault_v_e2e_showcase.md).
   - `1` — parse/input error, or `--strict` failure (or warning with `--fail-on-warn`)
   - `2` — regression or integrity/contract mismatch in standalone `compare` / `diff` / `verify --strict`
 
+## Scope & Limitations
+
+- **Offline orchestration vs. external EDA**: Without `--config`, `fpga-flow` runs each standalone tool's bundled `examples/` to verify the pipeline contract. Steps that parse implementation reports (`util-budget`, `sta-digest`, `pwr-budget`, `ila-digest`) require real outputs exported from Vivado, Yosys, or OpenSTA to audit your own design.
+- **Lightweight static & formal engines**: Standalone Python checkers (`rst-audit`, `cdc-audit`, `fsm-audit`, `rtl-prove`) intentionally target zero-dependency, fast CI checks and bounded RTL subsets; they complement rather than replace full vendor sign-off flows.
+- **Cross-verification**: Use `fpga-bench` with real on-board latency measurements to calibrate Roofline/DMA model error against hardware runs.
+
 ## Development
 
 Requires Python 3.10 or later; zero third-party dependencies.
