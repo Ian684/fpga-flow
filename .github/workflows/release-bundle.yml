@@ -23,9 +23,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Clone locked tools for full profile
+      - name: Clone locked tools for all bundle profiles
         working-directory: fpga-flow
-        run: python -m fpga_flow setup --profile full --workspace .. --lock fpga-flow.lock.json
+        run: python -m fpga_flow setup --profile with-existing --workspace .. --lock fpga-flow.lock.json
 
       - name: Build offline bundles
         working-directory: fpga-flow
