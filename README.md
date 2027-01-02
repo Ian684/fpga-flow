@@ -267,6 +267,15 @@ See also the [Fault-V End-to-End Showcase](examples/fault_v_e2e_showcase.md) and
 - **Board bring-up record (2027-01-02)**: Connected to both PYNQ-Z2 and TUL PYNQ-ZU RevB through Jupyter and identified their runtimes. The 13-test Python suite passed on the ZU host (ARM64, Python 3.10.4, PYNQ 3.0.1). The Z2 image reports Python 3.6.5 / PYNQ 2.5, below this package's Python 3.10 minimum, so the suite was not run there.
 - **PL validation status**: No repository bitstream was loaded onto either board. This repository does not include a `.bit`/`.hwh` design artifact, so the ZU result is host-side software validation, not FPGA fabric validation; the Z2 has not had the suite run on its current image.
 
+## On-Board Verification (PYNQ-ZU)
+
+`board/verify_fpga_flow_zu.py` runs both a host-side workspace check (`--host-only`) and an end-to-end PL overlay smoke test on **PYNQ-ZU (`192.168.3.1`)**:
+
+- **Host check (`verify_fpga_flow_zu.py --host-only`):** `exit_code: 0`
+- **Bitstream:** `/home/xilinx/jupyter_notebooks/accelscope_verify/accelscope_zu.bit`
+- **Detected IPs:** `["accelscope_axi_lite", "zynq_ultra_ps_e"]`
+- **512-beat hardware BIST:** `in_count = 512`, `out_count = 512`, `err_count = 0`, `cycles = 517`, `pass: true`
+
 ## Development
 
 Requires Python 3.10 or later; zero third-party dependencies.
