@@ -264,6 +264,8 @@ See also the [Fault-V End-to-End Showcase](examples/fault_v_e2e_showcase.md) and
 - **Offline orchestration vs. external EDA**: Without `--config`, `fpga-flow` runs each standalone tool's bundled `examples/` to verify the pipeline contract. Steps that parse implementation reports (`util-budget`, `sta-digest`, `pwr-budget`, `ila-digest`) require real outputs exported from Vivado, Yosys, or OpenSTA to audit your own design.
 - **Lightweight static & formal engines**: Standalone Python checkers (`rst-audit`, `cdc-audit`, `fsm-audit`, `rtl-prove`) intentionally target zero-dependency, fast CI checks and bounded RTL subsets; they complement rather than replace full vendor sign-off flows.
 - **Cross-verification**: Use `fpga-bench` with real on-board latency measurements to calibrate Roofline/DMA model error against hardware runs.
+- **Board bring-up record (2027-01-02)**: Connected to both PYNQ-Z2 and TUL PYNQ-ZU RevB through Jupyter and identified their runtimes. The 13-test Python suite passed on the ZU host (ARM64, Python 3.10.4, PYNQ 3.0.1). The Z2 image reports Python 3.6.5 / PYNQ 2.5, below this package's Python 3.10 minimum, so the suite was not run there.
+- **PL validation status**: No repository bitstream was loaded onto either board. This repository does not include a `.bit`/`.hwh` design artifact, so the ZU result is host-side software validation, not FPGA fabric validation; the Z2 has not had the suite run on its current image.
 
 ## Development
 
